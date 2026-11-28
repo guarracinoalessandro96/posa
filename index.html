@@ -330,6 +330,10 @@
   /* keep heavy anims off while camera runs */
   body.cam-on .shutter::before{animation-play-state:paused}
   .shutter:not(.live)::before{opacity:.35;animation:none}
+  /* nascondi la card iniziale quando una posa è caricata; mostra invito camera */
+  .stage.has-ref .bd-card{display:none}
+  .camhint{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:7;display:none;align-items:center;gap:7px;padding:9px 14px;border-radius:999px;font-size:13px;font-weight:600;color:var(--ink);pointer-events:none}
+  .stage.has-ref.cam-off .camhint{display:inline-flex}
   @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
     .neonring,.shutter::before{animation:none}}
 </style>
@@ -361,6 +365,7 @@
     <div class="alignhud glass blur" id="alignhud" role="group" aria-label="Allineamento posa"><span class="ascore" id="ascore">—</span><span class="ahint" id="ahint">Entra tutto nell'inquadratura</span></div>
     <div class="mpulse" id="mpulse" aria-hidden="true"></div>
     <div class="sr-only" id="alignLive" role="status" aria-live="polite"></div>
+    <div class="camhint glass blur" id="camhint">Ora attiva la fotocamera 📷</div>
     <div class="align-cap"><button class="pill glass" id="alignAuto" aria-pressed="false" title="Auto-scatto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg><span class="tx">Auto-scatto</span></button></div>
     <div class="ringwrap"><div class="neonring"></div></div>
     <div class="hud tl"><i class="h"></i><i class="v"></i></div>
@@ -922,7 +927,7 @@
     var c=document.createElement("canvas");c.width=Math.round(w*s);c.height=Math.round(h*s);c.getContext("2d").drawImage(im,0,0,c.width,c.height);
     refFullSrc=c.toDataURL("image/jpeg",0.9);
     refCutSrc=null;refOutlineSrc=null;refMode=0;cutDone=false;refScale=1;refX=0;refY=0;refRot=0;refFlip=false;refHidden=false;
-    rEye.setAttribute("aria-pressed","true");refTools.style.display="flex";updateModeLabel();
+    rEye.setAttribute("aria-pressed","true");refTools.style.display="flex";updateModeLabel();stage.classList.add("has-ref");
     // auto-pick aspect from reference ratio
     var ar=(c.width/c.height);var best=0,bd=9;for(var i=1;i<aspects.length;i++){var d=Math.abs(aspects[i].v-ar);if(d<bd){bd=d;best=i;}}aspectIdx=(bd<0.12?best:0);applyAspect();
     refView.src=refFullSrc;applyRefT();
@@ -933,12 +938,16 @@
   async function ensureCut(){
     if(cutDone)return true;
     if(!refImg)return false;
-    if(!window.__removeBg){showToast("Ritaglio non disponibile (serve connessione).");return false;}
-    if(cutInProgress)return false;cutInProgress=true;
-    loader.classList.add("show");
-    try{var res=await window.__removeBg(refImg);refCutSrc=res.full;refOutlineSrc=res.outline;cutDone=true;hap.ok();}
-    catch(e){showToast("Ritaglio non riuscito, resta la foto intera.");cutInProgress=false;loader.classList.remove("show");return false;}
-    cutInProgress=false;loader.classList.remove("show");return true;
+    if(!window.__removeBg){showToast("Il ritaglio AI ha bisogno di internet.");return false;}
+    if(cutInProgress)return false;cutInProgress=true;var my=refId;
+    loader.classList.add("show");$("loaderLbl").textContent="Tolgo lo sfondo…";
+    await new Promise(function(r){setTimeout(r,30);}); // lascia dipingere il loader prima del lavoro pesante
+    try{
+      var res=await Promise.race([window.__removeBg(refImg),new Promise(function(_,rej){setTimeout(function(){rej(new Error("timeout"));},25000);})]);
+      if(my!==refId)return false;
+      refCutSrc=res.full;refOutlineSrc=res.outline;cutDone=true;hap.ok();return true;
+    }catch(e){showToast("Non riesco a togliere lo sfondo: tengo la foto intera.");return false;}
+    finally{cutInProgress=false;loader.classList.remove("show");}
   }
   async function setMode(m){
     if(m!==0){var ok=await ensureCut();if(!ok){refMode=0;applyMode();return;}}
