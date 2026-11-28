@@ -901,7 +901,22 @@
     $("fmR").style.cssText="right:0;top:0;height:100%;width:"+ox+"px";
     frameMask.classList.add("on");
   }
-  $("rAspect").onclick=function(){aspectIdx=(aspectIdx+1)%aspects.length;applyAspect();hap.light();};
+  var refAR=1;
+  function frameDims(){
+    var r=stage.getBoundingClientRect(),W=r.width,H=r.height,a=aspects[aspectIdx].v;
+    if(!a)return{bw:W,bh:H*0.96};
+    var curAr=W/H,bw=W,bh=H;
+    if(curAr>a)bw=H*a; else bh=W/a;
+    return{bw:bw,bh:bh};
+  }
+  function fitRefToFrame(){
+    if(!refImg||!refAR)return;
+    var r=stage.getBoundingClientRect(),availW=r.width,availH=r.height*0.96,f=frameDims();
+    var W0,H0;if(refAR>availW/availH){W0=availW;H0=availW/refAR;}else{H0=availH;W0=availH*refAR;}
+    var sc=Math.min(f.bw/W0,f.bh/H0)*0.98;
+    refScale=Math.max(0.1,sc);refX=0;refY=0;refRot=0;applyRefT();
+  }
+  $("rAspect").onclick=function(){aspectIdx=(aspectIdx+1)%aspects.length;prefs.aspect=aspectIdx;savePrefs();applyAspect();fitRefToFrame();hap.light();showToast("Formato "+aspects[aspectIdx].n+(aspects[aspectIdx].v?" · posa adattata":" · inquadratura intera"));};
   window.addEventListener("resize",applyAspect);
 
   /* ---------- reference load ---------- */
@@ -931,8 +946,9 @@
     refCutSrc=null;refOutlineSrc=null;refMode=0;cutDone=false;refScale=1;refX=0;refY=0;refRot=0;refFlip=false;refHidden=false;
     rEye.setAttribute("aria-pressed","true");refTools.style.display="flex";updateModeLabel();stage.classList.add("has-ref");
     // auto-pick aspect from reference ratio
-    var ar=(c.width/c.height);var best=0,bd=9;for(var i=1;i<aspects.length;i++){var d=Math.abs(aspects[i].v-ar);if(d<bd){bd=d;best=i;}}aspectIdx=(bd<0.12?best:0);applyAspect();
-    refView.src=refFullSrc;applyRefT();
+    refAR=c.width/c.height;
+    var ar=refAR,best=0,bd=9;for(var i=1;i<aspects.length;i++){var d=Math.abs(aspects[i].v-ar);if(d<bd){bd=d;best=i;}}aspectIdx=(bd<0.12?best:0);applyAspect();
+    refView.src=refFullSrc;fitRefToFrame();
     showToast("Tieni premuto sulla posa per togliere lo sfondo ✨");
   }
   function updateModeLabel(){var tx=["Foto","Silhouette","Contorno"][refMode];$("rModeTx").textContent=tx;}
