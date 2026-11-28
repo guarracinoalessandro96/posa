@@ -378,7 +378,7 @@
   </div>
 
   <div class="stage cam-off" id="stage">
-    <video id="video" playsinline autoplay muted></video>
+    <video id="video" playsinline webkit-playsinline autoplay muted disablepictureinpicture controlslist="nodownload noplaybackrate" x-webkit-airplay="deny"></video>
     <canvas id="poseCanvas" class="posec" aria-hidden="true"></canvas>
     <div class="alignhud glass blur" id="alignhud" role="group" aria-label="Allineamento posa"><span class="ascore" id="ascore">—</span><span class="ahint" id="ahint">Entra tutto nell'inquadratura</span></div>
     <div class="mpulse" id="mpulse" aria-hidden="true"></div>
@@ -879,6 +879,7 @@
       var s=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1280},height:{ideal:1920}},audio:false});
       if(my!==camSeq){s.getTracks().forEach(function(t){t.stop()});return;}
       stream=s;camRetries=0;
+      try{video.setAttribute("playsinline","");video.setAttribute("webkit-playsinline","");video.playsInline=true;video.muted=true;video.controls=false;}catch(e){}
       video.srcObject=stream;updateMirrorZoom();stage.classList.remove("cam-off");stage.classList.add("cam-on");document.body.classList.add("cam-on");
       try{await video.play();}catch(e){}
       shutter.disabled=false;shutter.classList.add("live");flipBtn.style.display="grid";flipBtn.disabled=false;tapShoot.style.display="grid";clapBtn.style.display="grid";
