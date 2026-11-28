@@ -63,7 +63,7 @@
   /* ---------- stage ---------- */
   .stage{position:relative;flex:1;margin:0 10px;border-radius:var(--r);overflow:hidden;background:#000;
     border:1px solid var(--line);box-shadow:0 20px 50px rgba(0,0,0,.55);touch-action:none;contain:layout paint}
-  #video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;transform-origin:center center;will-change:transform}
+  #video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;transform-origin:center center;will-change:transform}
   .stage.cam-off #video{display:none}
 
   /* aspect framing mask */
@@ -334,6 +334,8 @@
   .stage.has-ref .bd-card{display:none}
   .camhint{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:7;display:none;align-items:center;gap:7px;padding:9px 14px;border-radius:999px;font-size:13px;font-weight:600;color:var(--ink);pointer-events:none}
   .stage.has-ref.cam-off .camhint{display:inline-flex}
+  /* tolti dalla barra: griglia e livella (poco utili) */
+  #tgGrid,#tgLevel{display:none}
   @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
     .neonring,.shutter::before{animation:none}}
 </style>
@@ -1307,7 +1309,7 @@ varying vec2 v_uv;uniform sampler2D u_tex;
   function wOf(k){return (k.indexOf("gomito")===0||k.indexOf("ginocchio")===0)?1.5:1;}
   function scoreAngles(ref,live,tol){tol=tol||18;var s=0,w=0,tot=0,worst=null,we=0;for(var k in ref){var wt=wOf(k);tot+=wt;if(live[k]==null)continue;var e=Math.abs(ref[k]-live[k]);s+=wt*Math.max(0,1-Math.pow(e/(tol*2.5),2));w+=wt;if(e>we){we=e;worst=k;}}if(!w||w<tot*0.6)return{score:0,worst:null,partial:true};return{score:Math.round(100*s/w),worst:we>tol?worst:null};}
   function sizePoseCanvas(){if(!poseCanvas)return;var r=stage.getBoundingClientRect();poseCanvas.width=Math.round(r.width);poseCanvas.height=Math.round(r.height);poseCanvas._dp=1;poseCanvas._w=r.width;poseCanvas._h=r.height;}
-  function mapPt(lm){var cw=poseCanvas._w,ch=poseCanvas._h,vw=video.videoWidth,vh=video.videoHeight;if(!vw)return[0,0];var scale=Math.max(cw/vw,ch/vh)*camZoom;var dw=vw*scale,dh=vh*scale;var ox=(cw-dw)/2,oy=(ch-dh)/2;var x=lm.x*dw+ox,y=lm.y*dh+oy;if(facing==="user")x=cw-x;return[x,y];}
+  function mapPt(lm){var cw=poseCanvas._w,ch=poseCanvas._h,vw=video.videoWidth,vh=video.videoHeight;if(!vw)return[0,0];var scale=Math.min(cw/vw,ch/vh)*camZoom;var dw=vw*scale,dh=vh*scale;var ox=(cw-dw)/2,oy=(ch-dh)/2;var x=lm.x*dw+ox,y=lm.y*dh+oy;if(facing==="user")x=cw-x;return[x,y];}
   function drawSkeleton(lm,jerr,ok){var dp=poseCanvas._dp;poseCtx.setTransform(dp,0,0,dp,0,0);poseCtx.clearRect(0,0,poseCanvas._w,poseCanvas._h);poseCtx.lineCap="round";
     for(var i=0;i<POSE_CONN.length;i++){var a=lm[POSE_CONN[i][0]],b=lm[POSE_CONN[i][1]];if(!a||!b)continue;if(a.visibility!=null&&(a.visibility<0.4||b.visibility<0.4))continue;var pa=mapPt(a),pb=mapPt(b);
       poseCtx.lineWidth=7;poseCtx.strokeStyle="rgba(0,0,0,.45)";poseCtx.beginPath();poseCtx.moveTo(pa[0],pa[1]);poseCtx.lineTo(pb[0],pb[1]);poseCtx.stroke();
