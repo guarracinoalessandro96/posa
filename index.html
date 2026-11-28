@@ -336,6 +336,22 @@
   .stage.has-ref.cam-off .camhint{display:inline-flex}
   /* tolti dalla barra: griglia e livella (poco utili) */
   #tgGrid,#tgLevel{display:none}
+  /* --- Apertura pulita + solo foto (richiesta utente) --- */
+  #onb{display:none}
+  #fxCanvas{display:none}
+  .bd-card{display:none}
+  .camhint{display:none !important}
+  .reftools,#refHint{display:none}
+  #tapShoot,#clapBtn{display:none}
+  body:not(.cam-on) #camBtn{display:none}
+  .backdrop{background:radial-gradient(130% 100% at 50% -10%,#14141f,#07070d 60%)}
+  .camCTA{position:absolute;left:50%;bottom:78px;transform:translateX(-50%);z-index:8;
+    display:inline-flex;align-items:center;gap:9px;padding:15px 26px;border-radius:16px;border:0;cursor:pointer;
+    font:800 17px/1 var(--sans);color:#12140a;background:linear-gradient(180deg,var(--gold-hi),var(--gold));
+    box-shadow:var(--glow),inset 0 1px 0 rgba(255,255,255,.5)}
+  .camCTA svg{width:22px;height:22px}
+  .camCTA:active{transform:translateX(-50%) translateY(1px) scale(.97)}
+  .stage.cam-on .camCTA{display:none}
   @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
     .neonring,.shutter::before{animation:none}}
 </style>
@@ -368,6 +384,7 @@
     <div class="mpulse" id="mpulse" aria-hidden="true"></div>
     <div class="sr-only" id="alignLive" role="status" aria-live="polite"></div>
     <div class="camhint glass blur" id="camhint">Ora attiva la fotocamera 📷</div>
+    <button class="camCTA" id="camCTA" aria-label="Attiva fotocamera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 8a2 2 0 0 1 2-2h1.2l1-1.6A2 2 0 0 1 11 3.5h2a2 2 0 0 1 1.8 1L15.8 6H18a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.4"/></svg>Attiva fotocamera</button>
     <div class="align-cap"><button class="pill glass" id="alignAuto" aria-pressed="false" title="Auto-scatto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg><span class="tx">Auto-scatto</span></button></div>
     <div class="ringwrap"><div class="neonring"></div></div>
     <div class="hud tl"><i class="h"></i><i class="v"></i></div>
@@ -880,6 +897,7 @@
     shutter.disabled=true;shutter.classList.remove("live");flipBtn.disabled=true;flipBtn.style.display="none";tapShoot.style.display="none";clapBtn.style.display="none";relWake();disableClap();disableAlign();
     camBtn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8a2 2 0 0 1 2-2h1.2l1-1.6A2 2 0 0 1 11 3.5h2a2 2 0 0 1 1.8 1L15.8 6H18a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.4"/></svg>';camBtn.classList.add("primary");camBtn.dataset.on="";camBtn.setAttribute("aria-label","Attiva fotocamera");fxStart();applyAspect();}
   camBtn.onclick=function(){camBtn.dataset.on?stopCam():startCam();};
+  $("camCTA").onclick=function(){startCam();};
   flipBtn.onclick=function(){facing=(facing==="user")?"environment":"user";camZoom=1;startCam();};
   // resilience: restart dead stream when returning to foreground
   document.addEventListener("visibilitychange",function(){
@@ -947,7 +965,7 @@
     rEye.setAttribute("aria-pressed","true");refTools.style.display="flex";updateModeLabel();stage.classList.add("has-ref");
     // auto-pick aspect from reference ratio
     refAR=c.width/c.height;
-    var ar=refAR,best=0,bd=9;for(var i=1;i<aspects.length;i++){var d=Math.abs(aspects[i].v-ar);if(d<bd){bd=d;best=i;}}aspectIdx=(bd<0.12?best:0);applyAspect();
+    aspectIdx=2;prefs.aspect=2;savePrefs();applyAspect(); // sempre 4:5 per i post Instagram
     refView.src=refFullSrc;fitRefToFrame();
     showToast("Tieni premuto sulla posa per togliere lo sfondo ✨");
   }
