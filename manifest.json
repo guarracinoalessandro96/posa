@@ -1,7 +1,8 @@
 {
   "name": "Guida Pose",
   "short_name": "Guida Pose",
-  "description": "Allineati a una posa e scatta foto perfette.",
+  "description": "Carica la foto di una posa, allineati e scatta una foto uguale per Instagram.",
+  "lang": "it",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -10,6 +11,7 @@
   "theme_color": "#07070d",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }
