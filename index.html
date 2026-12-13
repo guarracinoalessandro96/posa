@@ -2021,12 +2021,18 @@ varying vec2 v_uv;uniform sampler2D u_tex;
     // altrimenti l'app se la "riprende" ogni pochi secondi (sfocatura e scatto che non parte)
     var nOpen=false;
     function resumeCam(){if(!nOpen)return;nOpen=false;window.__nativeOpen=false;setTimeout(function(){if(!stream)startCam(true);},250);}
-    b.onclick=function(){hap.light();nOpen=true;window.__nativeOpen=true;try{stopCam();}catch(e){}
+    var nFront=false;
+    // v16: la frontale di iOS salva la foto "al contrario" rispetto all'anteprima: la rigiro come la vedevi
+    async function flipFile(f){try{var bm=await createImageBitmap(f,{imageOrientation:"from-image"}),c=document.createElement("canvas");c.width=bm.width;c.height=bm.height;
+      var x=c.getContext("2d");x.translate(c.width,0);x.scale(-1,1);x.drawImage(bm,0,0);if(bm.close)bm.close();
+      var bl=await new Promise(function(r){c.toBlob(r,"image/jpeg",0.95);});c.width=c.height=1;
+      return bl?new File([bl],"posa-"+Date.now()+".jpg",{type:"image/jpeg"}):f;}catch(e){return f;}}
+    b.onclick=function(){hap.light();nOpen=true;window.__nativeOpen=true;nFront=facing==="user";try{stopCam();}catch(e){}
       nc.setAttribute("capture",facing==="user"?"user":"environment");nc.value="";nc.click();};
     nc.addEventListener("cancel",resumeCam);
     window.addEventListener("focus",function(){if(nOpen)setTimeout(function(){if(nOpen&&!(nc.files&&nc.files.length))resumeCam();},1200);});
     document.addEventListener("pointerdown",function(){if(nOpen)resumeCam();},true);
-    nc.onchange=async function(){var f=nc.files&&nc.files[0];nc.value="";resumeCam();if(!f)return;
+    nc.onchange=async function(){var f=nc.files&&nc.files[0];nc.value="";resumeCam();if(!f)return;if(nFront)f=await flipFile(f);
       var url=URL.createObjectURL(f),shot={id:Date.now(),blob:f,url:url,score:null,ref:refSmall()};
       shots.unshift(shot);thumb.src=url;thumbWrap.classList.add("show");thumbBadge.textContent=shots.length;
       openViewer(0);
