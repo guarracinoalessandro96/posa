@@ -1051,9 +1051,12 @@
       // v10: deve essere 4:3 E nello stesso verso del telefono. Se arriva ORIZZONTALE (1920×1440) col telefono in verticale,
       // riempiendo il riquadro verticale si perde quasi metà dell'immagine = effetto zoom ~1,8× (era il problema visto negli screenshot)
       try{var vt2=s.getVideoTracks()[0];
-        var good=function(){var st=vt2.getSettings?vt2.getSettings():{};var a=st.width||0,b=st.height||0;if(!a||!b)return true;var r=Math.max(a,b)/Math.min(a,b);return Math.abs(r-4/3)<=0.05&&((b>=a)===portrait);};
+        // v11: gli screenshot mostrano che iOS dichiara SEMPRE le misure in orizzontale (anche col telefono dritto)
+        // e rifiuta quelle verticali, scendendo fino a 640×480 (sgranato). Quindi controllo solo il 4:3 e la nitidezza:
+        // prima 1920×1440, poi 1280×960. Mai sotto.
+        var good=function(){var st=vt2.getSettings?vt2.getSettings():{};var a=st.width||0,b=st.height||0;if(!a||!b)return true;var r=Math.max(a,b)/Math.min(a,b);return Math.abs(r-4/3)<=0.05&&Math.max(a,b)>=1280;};
         if(vt2&&vt2.applyConstraints&&!good()){
-          var tries=portrait?[[1440,1920],[1080,1440],[960,1280],[720,960],[480,640]]:[[1920,1440],[1440,1080],[1280,960],[960,720],[640,480]];
+          var tries=[[1920,1440],[1440,1920],[1280,960],[960,1280]];
           for(var ti=0;ti<tries.length;ti++){try{await vt2.applyConstraints({width:{exact:tries[ti][0]},height:{exact:tries[ti][1]}});if(good())break;}catch(e3){}}}
         var st2=vt2.getSettings?vt2.getSettings():{};window.__camRes=(st2.width||"?")+"×"+(st2.height||"?")+(st2.frameRate?" "+Math.round(st2.frameRate)+"fps":"");}catch(e4){}
       if(my!==camSeq){s.getTracks().forEach(function(t){t.stop()});return;}
@@ -1926,7 +1929,22 @@ varying vec2 v_uv;uniform sampler2D u_tex;
         else if(/back|rear|posteriore|environment/.test(l)&&!/dual|triple|ultra|tele/.test(l))lenses["1"]=d.deviceId;});}}catch(e){}
     renderZoom();}
   // v9: tieni premuto sui pulsanti zoom -> mostra la risoluzione reale che iOS dà alla fotocamera (per capire se è "zoomata")
-  (function(){var zr=$("zoomRow"),t=null;zr.addEventListener("pointerdown",function(){t=setTimeout(function(){t=null;var tr=stream&&stream.getVideoTracks()[0];showToast("Fotocamera: "+(window.__camRes||"?")+" · "+(tr&&tr.label?tr.label:"")+" · video "+video.videoWidth+"×"+video.videoHeight);},700);});
+  // v11: diagnosi completa: mostra il fotogramma GREZZO che arriva dalla fotocamera (con le sue vere proporzioni)
+  // e, in giallo, la parte che l'app usa per la foto. Così si vede subito se l'inquadratura viene tagliata.
+  function camDiag(){try{
+    var tr=stream&&stream.getVideoTracks()[0],st=(tr&&tr.getSettings)?tr.getSettings():{},vw=video.videoWidth,vh=video.videoHeight;if(!vw)return;
+    var old=document.getElementById("camDiag");if(old)old.remove();
+    var box=document.createElement("div");box.id="camDiag";box.style.cssText="position:fixed;left:50%;top:calc(var(--sat) + 12px);transform:translateX(-50%);z-index:120;background:rgba(10,11,18,.95);border:1px solid rgba(255,255,255,.2);border-radius:14px;padding:10px;color:#fff;font:600 12px/1.35 -apple-system,sans-serif;text-align:center;width:min(92vw,340px);overflow-wrap:anywhere";
+    var M=300,k=Math.min(M/vw,M/vh),c=document.createElement("canvas");c.width=Math.round(vw*k);c.height=Math.round(vh*k);c.style.cssText="display:block;margin:0 auto 8px;border-radius:6px;max-width:100%";
+    var x=c.getContext("2d");x.drawImage(video,0,0,c.width,c.height);
+    var a=aspects[aspectIdx].v||3/4,sw=vw,sh=vh,sx=0,sy=0;if(vw/vh>a){sw=vh*a;sx=(vw-sw)/2;}else{sh=vw/a;sy=(vh-sh)/2;}
+    x.strokeStyle="#ffd24a";x.lineWidth=3;x.strokeRect(sx*k+1.5,sy*k+1.5,sw*k-3,sh*k-3);
+    var o=(screen.orientation&&screen.orientation.type)||("window.orientation "+window.orientation);
+    box.appendChild(c);var p=document.createElement("div");
+    p.textContent="Fotogramma "+vw+"×"+vh+" · impostazioni "+(st.width||"?")+"×"+(st.height||"?")+" · schermo "+innerWidth+"×"+innerHeight+" · "+o+" · "+(tr&&tr.label?tr.label:"")+" · giallo = parte usata ("+Math.round(sw*sh/(vw*vh)*100)+"%)";
+    box.appendChild(p);var cl=document.createElement("div");cl.textContent="Tocca per chiudere";cl.style.cssText="margin-top:6px;opacity:.6";box.appendChild(cl);
+    box.onclick=function(){box.remove();};document.body.appendChild(box);}catch(e){showToast("Diagnosi non riuscita");}}
+  (function(){var zr=$("zoomRow"),t=null;zr.addEventListener("pointerdown",function(){t=setTimeout(function(){t=null;camDiag();},700);});
     ["pointerup","pointercancel","pointerleave"].forEach(function(ev){zr.addEventListener(ev,function(){if(t){clearTimeout(t);t=null;}});});})();
   function renderZoom(){var zr=$("zoomRow");zr.innerHTML="";if(!stream){return;}
     var opts=[];if(lenses[".5"])opts.push(".5");opts.push("1");opts.push(lenses["3"]?"3":"2");
