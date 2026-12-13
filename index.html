@@ -1048,10 +1048,13 @@
       try{var vt=s.getVideoTracks()[0],cp=vt&&vt.getCapabilities&&vt.getCapabilities();if(cp&&cp.zoom&&typeof cp.zoom.min==="number")await vt.applyConstraints({advanced:[{zoom:Math.max(cp.zoom.min,1)}]});}catch(e2){}
       // v9: se iOS mi ha dato un video "stretto" 16:9 (= sembra zoomato), chiedo sulla STESSA fotocamera
       // i formati 4:3 a sensore pieno, dal più nitido al più leggero (applyConstraints non richiede di nuovo il permesso)
-      try{var vt2=s.getVideoTracks()[0];var rat=function(){var st=vt2.getSettings?vt2.getSettings():{};var a=st.width||0,b=st.height||0;return(a&&b)?Math.max(a,b)/Math.min(a,b):0;};
-        if(vt2&&vt2.applyConstraints&&Math.abs(rat()-4/3)>0.05){
-          var tries=[[1920,1440],[1440,1920],[1280,960],[960,1280],[640,480],[480,640]];
-          for(var ti=0;ti<tries.length;ti++){try{await vt2.applyConstraints({width:{exact:tries[ti][0]},height:{exact:tries[ti][1]}});if(Math.abs(rat()-4/3)<=0.05)break;}catch(e3){}}}
+      // v10: deve essere 4:3 E nello stesso verso del telefono. Se arriva ORIZZONTALE (1920×1440) col telefono in verticale,
+      // riempiendo il riquadro verticale si perde quasi metà dell'immagine = effetto zoom ~1,8× (era il problema visto negli screenshot)
+      try{var vt2=s.getVideoTracks()[0];
+        var good=function(){var st=vt2.getSettings?vt2.getSettings():{};var a=st.width||0,b=st.height||0;if(!a||!b)return true;var r=Math.max(a,b)/Math.min(a,b);return Math.abs(r-4/3)<=0.05&&((b>=a)===portrait);};
+        if(vt2&&vt2.applyConstraints&&!good()){
+          var tries=portrait?[[1440,1920],[1080,1440],[960,1280],[720,960],[480,640]]:[[1920,1440],[1440,1080],[1280,960],[960,720],[640,480]];
+          for(var ti=0;ti<tries.length;ti++){try{await vt2.applyConstraints({width:{exact:tries[ti][0]},height:{exact:tries[ti][1]}});if(good())break;}catch(e3){}}}
         var st2=vt2.getSettings?vt2.getSettings():{};window.__camRes=(st2.width||"?")+"×"+(st2.height||"?")+(st2.frameRate?" "+Math.round(st2.frameRate)+"fps":"");}catch(e4){}
       if(my!==camSeq){s.getTracks().forEach(function(t){t.stop()});return;}
       stream=s;camRetries=0;clearTimeout(showToast._t);toast.classList.remove("show");
