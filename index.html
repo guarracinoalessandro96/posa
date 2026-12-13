@@ -2060,7 +2060,7 @@ varying vec2 v_uv;uniform sampler2D u_tex;
      galleria, timer, scheletro. ---- */
   (function(){
     var css=document.createElement("style");
-    css.textContent="#flipBtn,#thumbWrap,#tgNative,#tgAlign,#tgTimer,#alignhud,.align-cap{display:none !important}";
+    css.textContent="#flipBtn,#thumbWrap,#tgNative,#tgAlign,#tgTimer,#alignhud,.align-cap,#shutter,#rFlip{display:none !important}";/* v18: niente scatto (la foto si fa con la Fotocamera dell'iPhone) e niente specchia posa */
     document.head.appendChild(css);
     try{timerMode=0;}catch(e){}
     shutter.setAttribute("aria-label","Scatta con la Fotocamera dell'iPhone");shutter.title="Scatta con la Fotocamera dell'iPhone (qualità piena)";
