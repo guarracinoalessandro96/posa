@@ -863,7 +863,7 @@
       fileInput=$("fileInput"),refLayer=$("refLayer"),refView=$("refView"),refTools=$("refTools"),opacity=$("opacity"),
       rhandle=$("rhandle"),tapShoot=$("tapShoot"),frameMask=$("frameMask");
 
-  var stream=null,facing="user",camZoom=1,vbox=null;
+  var stream=null,facing="environment",camZoom=1,vbox=null;
   var refImg=null,refFullSrc=null,refCutSrc=null,refOutlineSrc=null,refMode=0,refScale=1,refX=0,refY=0,refRot=0,refFlip=false,refHidden=false,refLock=false,refSynthLm=null,refId=0,hdBusy=false;
   var cutInProgress=false,cutDone=false;
   var timerMode=0,timerVals=[0,3,5,10],cdActive=false,cdTimer=null,wakeLock=null;
@@ -1954,10 +1954,11 @@ varying vec2 v_uv;uniform sampler2D u_tex;
      il 56% centrale, quindi la lente principale appare ~1,33× rispetto all'1× dell'iPhone.
      L'ultra-grandangolo vede il doppio: ritagliandolo di 1,5× si ottiene ESATTAMENTE l'inquadratura dell'1× dell'iPhone.
      Le etichette quindi dicono l'inquadratura come sull'iPhone: 0,7 / 1× / 1,3 / 4 */
-  var MODES_BACK=[{k:"0,7",lens:".5",z:1},{k:"1",lens:".5",z:1.5},{k:"1,3",lens:"1",z:1},{k:"4",lens:"3",z:1}];
+  /* v17: solo 1× e 3×, con la stessa inquadratura della Fotocamera dell'iPhone.
+     1× = ultra-grandangolo ritagliato 1,5 · 3× = lente principale (che qui vale 1,33×) ritagliata 2,25 */
+  var MODES_BACK=[{k:"1",lens:".5",z:1.5},{k:"3",lens:"1",z:2.25}];
   function backModes(){var m=[];MODES_BACK.forEach(function(o){if(lenses[o.lens])m.push(o);});
     if(!lenses[".5"])m.unshift({k:"1,3",lens:"1",z:1}); // senza ultra-grandangolo: niente 1× vero
-    if(!lenses["3"])m.push({k:"2,7",lens:"1",z:2});
     var seen={};return m.filter(function(o){if(seen[o.k])return false;seen[o.k]=1;return true;});}
   function curModes(){return facing==="environment"?backModes():[{k:"1",lens:null,z:1},{k:"2",lens:null,z:2}];}
   function renderZoom(){var zr=$("zoomRow");zr.innerHTML="";if(!stream){return;}
@@ -2051,6 +2052,19 @@ varying vec2 v_uv;uniform sampler2D u_tex;
       var upper=!(inFrame(pl[23],.5)&&inFrame(pl[24],.5)),live=calcAngles(pl,c.width,c.height,0.5);
       var a=scoreAngles(refA,live,0,upper),bb=scoreAngles(refA,swapLR(live),0,upper),best=a.score>=bb.score?a:bb;
       return best.partial?null:best.score;}
+  })();
+
+  /* ---- v17: APP SEMPLIFICATA ("guida per chi ti fa la foto")
+     Solo fotocamera posteriore 1×/3×, posa sovrapposta, trasparenza, togli sfondo, specchia posa.
+     Il pulsante centrale apre la Fotocamera vera dell'iPhone (qualità piena). Niente frontale, scatto dell'app,
+     galleria, timer, scheletro. ---- */
+  (function(){
+    var css=document.createElement("style");
+    css.textContent="#flipBtn,#thumbWrap,#tgNative,#tgAlign,#tgTimer,#alignhud,.align-cap{display:none !important}";
+    document.head.appendChild(css);
+    try{timerMode=0;}catch(e){}
+    shutter.setAttribute("aria-label","Scatta con la Fotocamera dell'iPhone");shutter.title="Scatta con la Fotocamera dell'iPhone (qualità piena)";
+    shutter.onclick=function(){if(!stream){startCam();return;}var b=$("tgNative");if(b)b.click();};
   })();
 
   /* ---- la fotocamera parte da sola all'apertura (niente pulsante "Attiva fotocamera") ---- */
