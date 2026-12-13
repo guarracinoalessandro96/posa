@@ -450,6 +450,11 @@
   .alignhud{bottom:10px}
   .align-cap{bottom:62px}
   .toast{top:calc(var(--sat) + 16px)}
+  /* v8: timer attivo ben visibile (prima diventava un cerchio scuro vuoto) */
+  .toolrow .tg.on-timer{background:linear-gradient(180deg,var(--gold-hi),var(--gold));color:#12140a;font:800 13px/1 var(--mono)}
+  .toolrow .tg[aria-pressed="true"]{background:linear-gradient(180deg,#8fe3f5,var(--cyan));color:#06222b}
+  /* v8: ultimo fotogramma "congelato" mentre si cambia fotocamera o zoom (niente schermo nero) */
+  .freeze{position:absolute;pointer-events:none;object-fit:cover;transform-origin:center center}
   .gal-cell .acts{flex-wrap:wrap}
   .gal-cell .mini{flex:1 1 40%;color:var(--ink);padding:9px 6px}
   .gal-cmp{background:linear-gradient(180deg,#8fe3f5,var(--cyan)) !important;color:#06222b !important}
@@ -737,7 +742,9 @@
     for(let y=0;y<h;y++){ for(let x=0;x<w;x++){ if(d[(y*w+x)*4+3]>30){any=true; if(x<minx)minx=x; if(x>maxx)maxx=x; if(y<miny)miny=y; if(y>maxy)maxy=y;} } }
     if(!any) return {full:c.toDataURL('image/png'),outline:null};
     const pad=Math.round(Math.max(w,h)*0.04);
-    minx=Math.max(0,minx-pad); miny=Math.max(0,miny-pad); maxx=Math.min(w-1,maxx+pad); maxy=Math.min(h-1,maxy+pad);
+    // v8: NON ritaglio più attorno alla persona: tengo la foto intera (trasparente fuori dalla persona),
+    // così dopo "Togli sfondo" la persona resta esattamente dov'era, con la stessa grandezza
+    minx=0; miny=0; maxx=w-1; maxy=h-1; void pad;
     const cw=maxx-minx+1, ch=maxy-miny+1;
     const c2=document.createElement('canvas'); c2.width=cw; c2.height=ch;
     c2.getContext('2d').drawImage(c,minx,miny,cw,ch,0,0,cw,ch);
@@ -832,7 +839,7 @@
     for(let y=0;y<th;y++)for(let x=0;x<tw;x++){ if(d[(y*tw+x)*4+3]>30){any=true;if(x<minx)minx=x;if(x>maxx)maxx=x;if(y<miny)miny=y;if(y>maxy)maxy=y;} }
     if(!any) return {full:c.toDataURL('image/png'),outline:null};
     const pad=Math.round(Math.max(tw,th)*0.04);
-    minx=Math.max(0,minx-pad);miny=Math.max(0,miny-pad);maxx=Math.min(tw-1,maxx+pad);maxy=Math.min(th-1,maxy+pad);
+    minx=0;miny=0;maxx=tw-1;maxy=th-1;void pad; // v8: foto intera, la persona resta al suo posto
     const w2=maxx-minx+1,h2=maxy-miny+1;
     const c2=document.createElement('canvas');c2.width=w2;c2.height=h2;c2.getContext('2d').drawImage(c,minx,miny,w2,h2,0,0,w2,h2);
     let outline=null;
@@ -1022,6 +1029,11 @@
       showToast(!window.isSecureContext?"Serve una connessione sicura (https) per la fotocamera.":"Fotocamera non supportata. Usa Safari aggiornato.");return;}
     var my=++camSeq;
     try{
+      // v8: "congelo" l'ultimo fotogramma mentre la fotocamera si riavvia (cambio lente o fotocamera): niente schermo nero
+      try{document.querySelectorAll(".freeze").forEach(function(e){e.remove();});
+        if(stream&&video.videoWidth){var fz=document.createElement("canvas");fz.className="freeze";var fw=Math.min(720,video.videoWidth);fz.width=fw;fz.height=Math.round(fw*video.videoHeight/video.videoWidth);
+          fz.getContext("2d").drawImage(video,0,0,fz.width,fz.height);fz.style.left=video.style.left||"0px";fz.style.top=video.style.top||"0px";fz.style.width=video.style.width||"100%";fz.style.height=video.style.height||"100%";fz.style.transform=video.style.transform;
+          video.parentNode.insertBefore(fz,video.nextSibling);}}catch(eF){}
       video.classList.add("hold"); // nascondo il video finché il nuovo flusso non ha la misura giusta
       if(stream){stream.getTracks().forEach(function(t){t.stop()});stream=null;}
       // 4:3 = formato nativo del sensore: inquadratura piena, niente ritaglio/zoom di iOS
@@ -1042,7 +1054,7 @@
       try{await video.play();}catch(e){}
       await ready;if(my!==camSeq)return;
       if(!video.videoWidth)await new Promise(function(r){setTimeout(r,120);});
-      applyAspect();requestAnimationFrame(function(){requestAnimationFrame(function(){video.classList.remove("hold");});});
+      applyAspect();requestAnimationFrame(function(){requestAnimationFrame(function(){video.classList.remove("hold");setTimeout(function(){document.querySelectorAll(".freeze").forEach(function(e){e.remove();});},220);});});
       shutter.disabled=false;shutter.classList.add("live");flipBtn.style.display="grid";flipBtn.disabled=false;tapShoot.style.display="grid";clapBtn.style.display="grid";
       camBtn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>';camBtn.classList.remove("primary");camBtn.dataset.on="1";camBtn.setAttribute("aria-label","Spegni fotocamera");
       reqWake();fxStop();applyAspect();
@@ -1052,7 +1064,7 @@
         t.onmute=function(){var tt=t;setTimeout(function(){if(tt===(stream&&stream.getVideoTracks()[0])&&tt.muted&&!document.hidden&&camBtn.dataset.on&&camRetries++<3)startCam(true);},1500);};}
       if(clapWanted&&typeof hookClap==="function")hookClap();
     }catch(err){
-      if(my!==camSeq)return; video.classList.remove("hold"); stopCam();
+      if(my!==camSeq)return; video.classList.remove("hold"); document.querySelectorAll(".freeze").forEach(function(e){e.remove();}); stopCam();
       if(err&&(err.name==="NotAllowedError"||err.name==="SecurityError")){if(silent)return;var iOS=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);var standalone=window.navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches);
         // v7: su iPhone, dopo un "Non consentire", iOS non richiede più finché l'app non viene chiusa del tutto
         showToast(iOS?(standalone?"Fotocamera bloccata. Chiudi l'app (scorri in su dal multitasking), riaprila e tocca Consenti.":"Fotocamera bloccata. Tocca aA › Impostazioni sito › Fotocamera › Consenti, poi ricarica la pagina."):"Fotocamera bloccata. Tocca il lucchetto accanto all'indirizzo › Fotocamera › Consenti, poi ricarica.",true);}
