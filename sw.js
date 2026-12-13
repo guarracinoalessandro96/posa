@@ -2,7 +2,7 @@
    - App (index.html, icone): prima la rete senza cache del browser (così vedi subito l'ultima versione);
      se la rete è lenta (>4 s) o assente usa la copia salvata.
    - Modelli AI e librerie dai CDN: salvati la prima volta, poi caricati dal telefono (più veloce, meno dati). */
-const SHELL = "gp-shell-v11";
+const SHELL = "gp-shell-v12";
 const CDN = "gp-cdn-v1";
 const CDN_RE = /^https:\/\/(cdn\.jsdelivr\.net|unpkg\.com|storage\.googleapis\.com\/mediapipe-models)\//;
 

@@ -1110,7 +1110,9 @@
     // "Pieno" = tutto il sensore (niente ritaglio): l'anteprima è identica alla foto
     var target=a.v||((video.videoWidth&&video.videoHeight)?video.videoWidth/video.videoHeight:3/4); // w/h
     var curAr=W/H,bw=W,bh=H,ox=0,oy=0;
-    if(curAr>target){bw=H*target;ox=(W-bw)/2;}else{bh=W/target;oy=(H-bh)/2;}
+    // v12: il riquadro ha GIÀ le proporzioni della foto (3:4): il video lo riempie tutto, niente bande nere
+    // (sull'iPhone a volte la misura veniva presa mentre l'app si apriva e restavano due bande sopra e sotto)
+    void curAr;void target;
     // il video occupa SOLO il riquadro del formato: l'anteprima coincide con la foto (prima era zoomata)
     vbox={x:ox,y:oy,w:bw,h:bh};video.style.left=ox+"px";video.style.top=oy+"px";video.style.width=bw+"px";video.style.height=bh+"px";
     stage.style.setProperty("--vclip","inset("+oy+"px "+ox+"px "+oy+"px "+ox+"px round 4px)");
@@ -1139,6 +1141,7 @@
   $("rAspect").onclick=function(){aspectIdx=(aspectIdx+1)%aspects.length;prefs.aspect=aspectIdx;savePrefs();applyAspect();fitRefToFrame();hap.light();showToast("Formato "+aspects[aspectIdx].n+(aspects[aspectIdx].v?" · posa adattata":" · inquadratura intera"));};
   window.addEventListener("resize",applyAspect);
   video.addEventListener("loadedmetadata",applyAspect);
+  try{if(window.ResizeObserver)new ResizeObserver(function(){applyAspect();if(alignOn)sizePoseCanvas();}).observe(stage);}catch(e){}
   // quando giri il telefono riadatto anche la posa al nuovo riquadro
   window.addEventListener("orientationchange",function(){setTimeout(function(){applyAspect();if(alignOn)sizePoseCanvas();if(refImg)fitRefToFrame();positionHandle();},300);});
 
@@ -1946,24 +1949,33 @@ varying vec2 v_uv;uniform sampler2D u_tex;
     box.onclick=function(){box.remove();};document.body.appendChild(box);}catch(e){showToast("Diagnosi non riuscita");}}
   (function(){var zr=$("zoomRow"),t=null;zr.addEventListener("pointerdown",function(){t=setTimeout(function(){t=null;camDiag();},700);});
     ["pointerup","pointercancel","pointerleave"].forEach(function(ev){zr.addEventListener(ev,function(){if(t){clearTimeout(t);t=null;}});});})();
+  /* v12: la diagnosi ha mostrato che iOS dà all'app SOLO fotogrammi orizzontali: per la foto verticale si può usare
+     il 56% centrale, quindi la lente principale appare ~1,33× rispetto all'1× dell'iPhone.
+     L'ultra-grandangolo vede il doppio: ritagliandolo di 1,5× si ottiene ESATTAMENTE l'inquadratura dell'1× dell'iPhone.
+     Le etichette quindi dicono l'inquadratura come sull'iPhone: 0,7 / 1× / 1,3 / 4 */
+  var MODES_BACK=[{k:"0,7",lens:".5",z:1},{k:"1",lens:".5",z:1.5},{k:"1,3",lens:"1",z:1},{k:"4",lens:"3",z:1}];
+  function backModes(){var m=[];MODES_BACK.forEach(function(o){if(lenses[o.lens])m.push(o);});
+    if(!lenses[".5"])m.unshift({k:"1,3",lens:"1",z:1}); // senza ultra-grandangolo: niente 1× vero
+    if(!lenses["3"])m.push({k:"2,7",lens:"1",z:2});
+    var seen={};return m.filter(function(o){if(seen[o.k])return false;seen[o.k]=1;return true;});}
+  function curModes(){return facing==="environment"?backModes():[{k:"1",lens:null,z:1},{k:"2",lens:null,z:2}];}
   function renderZoom(){var zr=$("zoomRow");zr.innerHTML="";if(!stream){return;}
-    var opts=[];if(lenses[".5"])opts.push(".5");opts.push("1");opts.push(lenses["3"]?"3":"2");
-    opts.forEach(function(k){var b=document.createElement("button");b.className="zb"+(k===lensSel?" on":"");b.textContent=k===lensSel?(k+"×"):k;b.setAttribute("aria-label","Zoom "+k+"x");
+    var ms=curModes();if(!ms.some(function(o){return o.k===lensSel;}))lensSel=ms[0].k;
+    ms.forEach(function(o){var k=o.k;var b=document.createElement("button");b.className="zb"+(k===lensSel?" on":"");b.textContent=k===lensSel?(k+"×"):k;b.setAttribute("aria-label","Zoom "+k.replace(",",".")+"x");
       b.onclick=function(){setLens(k);};zr.appendChild(b);});}
-  async function setLens(k){if(k===lensSel)return;hap.light();var prev=lensSel;lensSel=k;
-    if(k==="2"){camZoom=2;updateMirrorZoom();renderZoom();return;} // zoom digitale se manca il teleobiettivo
-    camZoom=1;updateMirrorZoom();
-    var want=lenses[k]||null;
-    if((prev==="2"&&k==="1"&&!lenses["1"])){renderZoom();return;}
-    lensId=want;await startCam(true);renderZoom();}
-  // dopo ogni avvio: aggiorno le lenti; la prima volta mi assicuro di partire dall'1× vero (non dalla camera "multipla")
+  async function setLens(k){if(k===lensSel)return;hap.light();var ms=curModes(),m=ms.filter(function(o){return o.k===k;})[0];if(!m)return;
+    var prevLens=(ms.filter(function(o){return o.k===lensSel;})[0]||{}).lens;lensSel=k;
+    if(m.lens&&m.lens!==prevLens){lensId=lenses[m.lens]||null;camZoom=m.z;await _origStart(true);}
+    camZoom=m.z;updateMirrorZoom();renderZoom();}
+  // dopo ogni avvio: aggiorno le lenti; la fotocamera dietro parte sempre dall'1× vero (ultra-grandangolo ritagliato)
   var _origStart=startCam;
-  startCam=async function(silent){await _origStart(silent);if(!stream)return;
-    if(facing!=="environment"){lenses={};if(lensSel!=="2")lensSel="1";renderZoom();return;}
+  startCam=async function(silent){var keepZ=camZoom;await _origStart(silent);if(!stream)return;
+    if(facing!=="environment"){lenses={};if(lensSel!=="1"&&lensSel!=="2")lensSel="1";camZoom=lensSel==="2"?2:1;updateMirrorZoom();renderZoom();return;}
     await scanLenses();
-    if(lensFirst&&lenses["1"]){lensFirst=false;var cur=stream.getVideoTracks()[0],cid=cur&&cur.getSettings&&cur.getSettings().deviceId;
-      if(cid&&cid!==lenses["1"]&&lensSel==="1"){lensId=lenses["1"];await _origStart(true);}}
-    renderZoom();};
+    var ms=backModes(),want=lensFirst?(ms.filter(function(o){return o.k==="1";})[0]||ms[0]):(ms.filter(function(o){return o.k===lensSel;})[0]||ms[0]);
+    if(lensFirst){lensFirst=false;lensSel=want.k;var cur=stream.getVideoTracks()[0],cid=cur&&cur.getSettings&&cur.getSettings().deviceId,need=lenses[want.lens];
+      if(need&&cid!==need){lensId=need;await _origStart(true);}}
+    camZoom=want.z;updateMirrorZoom();void keepZ;renderZoom();};
   flipBtn.onclick=function(){facing=(facing==="user")?"environment":"user";camZoom=1;lensSel="1";lensId=null;lensFirst=true;startCam();};
   $("camCTA").onclick=function(){startCam();};
 
