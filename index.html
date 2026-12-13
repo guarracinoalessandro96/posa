@@ -415,6 +415,41 @@
   .vcount{text-align:center;font:700 13px var(--mono);margin-top:8px;color:#ddd}
   .viewer .vbar{flex-wrap:wrap;justify-content:center;gap:8px;margin-top:10px;width:100%}
   .viewer .vbar .btn{flex:1 1 40%;min-height:48px;padding:10px}
+  /* ===== v7: interfaccia minimale come la fotocamera dell'iPhone ===== */
+  .topbar{display:none}
+  .stage{flex:none;width:min(calc(100vw - 12px),calc((100dvh - var(--sat) - var(--sab) - 200px)*0.8));aspect-ratio:4/5;margin:8px auto 0;border-radius:14px;border:0;box-shadow:none}
+  .pickCTA,.bd-card,.hud,.ringwrap,.panel,#camBtn,#tapShoot,#clapBtn,#rCrop,#rHD,#rReset{display:none !important}
+  #flipBtn{display:grid !important}
+  /* fotocamera spenta: solo una piccola icona al centro, niente scritte */
+  .camCTA{top:50%;bottom:auto;transform:translate(-50%,-50%);width:68px;height:68px;padding:0;border-radius:50%;justify-content:center;font-size:0;gap:0}
+  .camCTA svg{width:30px;height:30px}
+  .camCTA:active{transform:translate(-50%,-50%) scale(.94)}
+  .stage.has-ref .camCTA{top:50%;bottom:auto}
+  /* sotto la foto: trasparenza + strumenti */
+  .ctrl{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;padding:6px 16px 0;min-height:0}
+  .oprow{display:none;align-items:center;gap:10px;padding:0 4px;color:rgba(255,255,255,.75)}
+  .stage.has-ref ~ .ctrl .oprow{display:flex}
+  .oprow svg{width:18px;height:18px;flex:none}
+  .toolrow{display:flex;align-items:center;justify-content:space-between;gap:6px}
+  .toolrow .tg{width:42px;height:42px;min-width:42px;border-radius:50%;border:0;background:rgba(255,255,255,.09);padding:0;display:grid;place-items:center}
+  .toolrow .tg .tx{display:none}
+  .toolrow .tg svg{width:20px;height:20px}
+  .stage:not(.has-ref) ~ .ctrl #rMode,.stage:not(.has-ref) ~ .ctrl #rFlip{visibility:hidden}
+  .zoomrow{display:flex;gap:4px;padding:3px;border-radius:999px;background:rgba(255,255,255,.07);min-height:40px;align-items:center}
+  .zoomrow:empty{visibility:hidden}
+  .zb{width:34px;height:34px;border-radius:50%;border:0;background:rgba(0,0,0,.4);color:#fff;font:700 12px/1 var(--sans);cursor:pointer}
+  .zb.on{color:var(--gold-hi);font-size:13px;background:rgba(0,0,0,.7)}
+  /* in basso come l'iPhone: foto a sinistra, scatto al centro, posa + gira fotocamera a destra */
+  .bottombar{display:grid !important;grid-template-columns:1fr auto 1fr;align-items:center;padding:12px 22px calc(14px + var(--sab))}
+  .side.left{justify-content:flex-start}.side.right{justify-content:flex-end;gap:12px}
+  .icon-btn{border-radius:50%;width:48px;height:48px;min-width:48px}
+  .thumb-wrap{display:block !important;width:50px;height:50px;border-radius:12px;background:#15161d;border:1px solid var(--line);overflow:visible;cursor:pointer}
+  .thumb-wrap:not(.show) .thumb,.thumb-wrap:not(.show) .thumb-badge{display:none}
+  .thumb-wrap .thumb{width:50px;height:50px;border-radius:12px}
+  /* punteggio e scatto automatico più in basso, dentro la foto */
+  .alignhud{bottom:10px}
+  .align-cap{bottom:62px}
+  .toast{top:calc(var(--sat) + 16px)}
   .gal-cell .acts{flex-wrap:wrap}
   .gal-cell .mini{flex:1 1 40%;color:var(--ink);padding:9px 6px}
   .gal-cmp{background:linear-gradient(180deg,#8fe3f5,var(--cyan)) !important;color:#06222b !important}
@@ -525,6 +560,11 @@
     <div class="countdown" id="countdown"><div class="num" id="cdNum">10</div><div class="hint">Tocca per annullare</div></div>
   </div>
 
+  <!-- v7: controlli sotto la foto, come la fotocamera dell'iPhone -->
+  <div class="ctrl" id="ctrl">
+    <div class="oprow" id="opRow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18" /><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></div>
+    <div class="toolrow" id="toolRow"><div class="zoomrow" id="zoomRow" role="group" aria-label="Zoom"></div></div>
+  </div>
   <div class="bottombar">
     <div class="side left">
       <button class="icon-btn primary" id="camBtn" title="Fotocamera" aria-label="Attiva fotocamera">
@@ -818,7 +858,7 @@
   var stream=null,facing="user",camZoom=1,vbox=null;
   var refImg=null,refFullSrc=null,refCutSrc=null,refOutlineSrc=null,refMode=0,refScale=1,refX=0,refY=0,refRot=0,refFlip=false,refHidden=false,refLock=false,refSynthLm=null,refId=0,hdBusy=false;
   var cutInProgress=false,cutDone=false;
-  var timerMode=0,timerVals=[0,3,10],cdActive=false,cdTimer=null,wakeLock=null;
+  var timerMode=0,timerVals=[0,3,5,10],cdActive=false,cdTimer=null,wakeLock=null;
   var shots=[]; // {blob,url}
   var aspectIdx=2, aspects=[{n:"Pieno",v:0},{n:"9:16",v:9/16},{n:"4:5",v:4/5},{n:"1:1",v:1},{n:"3:4",v:3/4}];
 
@@ -974,6 +1014,7 @@
   /* ---------- camera ---------- */
   function updateMirrorZoom(){var m=(facing==="user")?-1:1;video.style.transform="scale("+(m*camZoom)+","+camZoom+")";}
   var camSeq=0,camRetries=0;
+  var lensId=null,snapManual=false; // v7: lente scelta (0,5× / 1× / 3×) e scatto fatto col dito
   var clapWanted=false; // se attivo, il microfono viene chiesto INSIEME alla fotocamera (su iOS un secondo getUserMedia spegne il video)
   var AUDIO_C={echoCancellation:false,noiseSuppression:false,autoGainControl:false};
   async function startCam(silent){
@@ -986,6 +1027,7 @@
       // 4:3 = formato nativo del sensore: inquadratura piena, niente ritaglio/zoom di iOS
       var portrait=innerHeight>=innerWidth;
       var vc={facingMode:{ideal:facing},width:{ideal:portrait?1440:1920},height:{ideal:portrait?1920:1440},aspectRatio:{ideal:portrait?3/4:4/3}};
+      if(facing==="environment"&&lensId){vc={deviceId:{exact:lensId},width:vc.width,height:vc.height,aspectRatio:vc.aspectRatio};}
       var s;try{s=await navigator.mediaDevices.getUserMedia({video:vc,audio:clapWanted?AUDIO_C:false});}
       catch(e1){
         if(clapWanted&&e1&&e1.name==="NotAllowedError"){clapWanted=false;showToast("Microfono non consentito: il battito di mani resta spento.");s=await navigator.mediaDevices.getUserMedia({video:vc,audio:false});}
@@ -1012,7 +1054,8 @@
     }catch(err){
       if(my!==camSeq)return; video.classList.remove("hold"); stopCam();
       if(err&&(err.name==="NotAllowedError"||err.name==="SecurityError")){if(silent)return;var iOS=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);var standalone=window.navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches);
-        showToast(iOS?(standalone?"Permesso fotocamera negato. Tocca di nuovo “Attiva fotocamera” e scegli Consenti. Se non te lo chiede: Impostazioni iPhone › Safari › Fotocamera › Chiedi.":"Permesso fotocamera negato. Tocca di nuovo “Attiva fotocamera” e scegli Consenti (oppure aA › Impostazioni sito › Fotocamera › Consenti)."):"Permesso fotocamera negato. Tocca il lucchetto accanto all'indirizzo › Fotocamera › Consenti, poi riprova.",true);}
+        // v7: su iPhone, dopo un "Non consentire", iOS non richiede più finché l'app non viene chiusa del tutto
+        showToast(iOS?(standalone?"Fotocamera bloccata. Chiudi l'app (scorri in su dal multitasking), riaprila e tocca Consenti.":"Fotocamera bloccata. Tocca aA › Impostazioni sito › Fotocamera › Consenti, poi ricarica la pagina."):"Fotocamera bloccata. Tocca il lucchetto accanto all'indirizzo › Fotocamera › Consenti, poi ricarica.",true);}
       else if(err&&err.name==="NotFoundError")showToast("Non trovo nessuna fotocamera.");
       else if(err&&err.name==="NotReadableError")showToast("La fotocamera è occupata da un'altra app. Chiudila e riprova.");
       else showToast("Non riesco ad accendere la fotocamera. Riprova.");
@@ -1064,7 +1107,8 @@
     if(!refImg||!refAR)return;
     var r=stage.getBoundingClientRect(),availW=r.width,availH=r.height*0.96,f=frameDims();
     var W0,H0;if(refAR>availW/availH){W0=availW;H0=availW/refAR;}else{H0=availH;W0=availH*refAR;}
-    var sc=Math.min(f.bw/W0,f.bh/H0)*0.98;
+    // v7: la posa RIEMPIE tutto il riquadro (prima restava piccola con i lati vuoti): stesso zoom e stesse proporzioni della foto
+    var sc=Math.max(f.bw/W0,f.bh/H0);
     refScale=Math.max(0.1,sc);refX=0;refY=0;refRot=0;applyRefT();
   }
   $("rAspect").onclick=function(){aspectIdx=(aspectIdx+1)%aspects.length;prefs.aspect=aspectIdx;savePrefs();applyAspect();fitRefToFrame();hap.light();showToast("Formato "+aspects[aspectIdx].n+(aspects[aspectIdx].v?" · posa adattata":" · inquadratura intera"));};
@@ -1115,8 +1159,7 @@
     aspectIdx=2;prefs.aspect=2;savePrefs();applyAspect(); // sempre 4:5 per i post Instagram
     refView.src=refFullSrc;fitRefToFrame();
     refCrop=null;refCropOn=false;refOrig={img:refImg,src:refFullSrc,ar:refAR};updateCropBtn();
-    showToast("Posa caricata. Tocca “Togli sfondo” per vedere solo la persona.");
-    if(!(opts&&opts.noCrop)){var my=refId;setTimeout(function(){autoCropRef(my);},80);}
+    // v7: niente ritaglio automatico: la foto resta com'è, a tutto riquadro, per rifare anche lo stesso zoom
   }
   /* ---- v6: ritaglio automatico sulla persona (screenshot di TikTok/Instagram con scritte e icone) ---- */
   var refOrig=null,refCrop=null,refCropOn=false;
@@ -1279,13 +1322,19 @@
     var ctx=canvas.getContext("2d");ctx.save();
     if(facing==="user"){ctx.translate(canvas.width,0);ctx.scale(-1,1);}
     ctx.drawImage(video,sx,sy,sw,sh,0,0,canvas.width,canvas.height);ctx.restore();
+    // v7: scatto col dito -> apro SUBITO il menu di iOS per salvarla in Foto ("Salva immagine").
+    // Deve partire nello stesso istante del tocco, altrimenti iOS lo blocca: per questo creo il file in modo sincrono.
+    if(snapManual&&prefs.saveToPhotos!==false&&navigator.share&&navigator.canShare){try{
+      var du=canvas.toDataURL("image/jpeg",0.92),bin=atob(du.split(",")[1]),arr=new Uint8Array(bin.length);for(var bi=0;bi<bin.length;bi++)arr[bi]=bin.charCodeAt(bi);
+      var fl=new File([arr],"posa-"+Date.now()+".jpg",{type:"image/jpeg"});
+      if(navigator.canShare({files:[fl]}))navigator.share({files:[fl]}).catch(function(){});}catch(e){}}
     flash.classList.remove("go");void flash.offsetWidth;flash.classList.add("go");hap.med();
     shutter.classList.remove("fire");void shutter.offsetWidth;shutter.classList.add("fire");
     canvas.toBlob(function(b){if(!b){showToast("Scatto non riuscito.");return;}
       var url=URL.createObjectURL(b);var shot={id:Date.now(),blob:b,url:url,score:(alignOn&&window.__lastScore)?window.__lastScore:null,ref:refSmall()};shots.unshift(shot);if(typeof idbPut==="function")idbPut(shot);
       thumb.src=url;thumbWrap.classList.add("show");thumb.classList.remove("show");void thumb.offsetWidth;thumb.classList.add("show");
       thumbBadge.textContent=shots.length;
-      showToast((alignOn&&window.__lastScore)?("Scatto salvato · somiglianza "+window.__lastScore+"%"):"Scatto salvato · tocca la miniatura per vederlo");
+      if(alignOn&&window.__lastScore)showToast("Somiglianza "+window.__lastScore+"%");
       maybeA2HS();
     },"image/jpeg",0.92);}
   shutter.onclick=function(){if(!stream)return;if(cdActive){cancelCountdown();return;}if(timerMode>0)runCountdown(timerMode,snap);else snap();};
@@ -1704,7 +1753,7 @@ varying vec2 v_uv;uniform sampler2D u_tex;
   // disegna SOLO i punti davvero visibili e dentro lo schermo (prima comparivano linee giganti fuori campo)
   function drawSkeleton(lm,jerr,ok){var dp=poseCanvas._dp,c=poseCtx;c.setTransform(dp,0,0,dp,0,0);c.clearRect(0,0,poseCanvas._w,poseCanvas._h);c.lineCap="round";
     var P={};function pt(i){if(P[i]!==undefined)return P[i];var p=lm[i];if(!inFrame(p))return P[i]=null;var q=mapPt(p);return P[i]=onCv(q,8)?q:null;}
-    var conns=POSE_CONN.concat([[7,8]]);
+    var conns=[]; // v7: niente linee geometriche sopra la foto, solo i punti che diventano verdi
     for(var i=0;i<conns.length;i++){var pa=pt(conns[i][0]),pb=pt(conns[i][1]);if(!pa||!pb)continue;
       c.lineWidth=7;c.strokeStyle="rgba(0,0,0,.45)";c.beginPath();c.moveTo(pa[0],pa[1]);c.lineTo(pb[0],pb[1]);c.stroke();
       c.lineWidth=4;c.strokeStyle=ok?"rgba(68,224,138,.95)":"rgba(86,198,224,.9)";c.beginPath();c.moveTo(pa[0],pa[1]);c.lineTo(pb[0],pb[1]);c.stroke();}
@@ -1754,7 +1803,7 @@ varying vec2 v_uv;uniform sampler2D u_tex;
     var jerr={};for(var k in refAngles){if(liveUse[k]!=null&&(upper||!EXTRA.test(k)))jerr[k]=adiff(refAngles[k],liveUse[k]);}
     setMatch(best.score);
     drawSkeleton(lm,mirror?swapKeys(jerr):jerr,matchOn);
-    if(!matchOn&&g){try{drawGhost(g,lm,upper);}catch(e){}}
+    // v7: sagoma tratteggiata e frecce tolte (linee non gradite); restano i punti colorati e i consigli scritti
     if(!best.partial&&best.score<70){var ph=posHint(lm,upper);if(ph){best.pos=ph;}}
     setScore(best);window.__lastScore=best.score;handleAuto(best.score,ts);
   }
@@ -1826,6 +1875,62 @@ varying vec2 v_uv;uniform sampler2D u_tex;
 
   // keep handle aligned on scroll/resize
   window.addEventListener("resize",positionHandle);
+
+  /* ================= v7: interfaccia minimale stile fotocamera iPhone ================= */
+  (function(){
+    // sposto i controlli in basso: [Allinea] [Timer] [.5 1× 3] [Togli sfondo] [Specchia]
+    var tr=$("toolRow"),zr=$("zoomRow");
+    tr.insertBefore(tgAlign,zr);tr.insertBefore(tgTimer,zr);
+    var rm=$("rMode"),rf=$("rFlip");tr.appendChild(rm);tr.appendChild(rf);
+    rm.classList.add("tg");rf.classList.add("tg");
+    $("opRow").appendChild(opacity);
+    // in basso: a sinistra le foto, al centro lo scatto, a destra la posa e "gira fotocamera"
+    var L=document.querySelector(".bottombar .side.left"),R=document.querySelector(".bottombar .side.right");
+    L.appendChild(thumbWrap);R.appendChild($("refBtn"));R.appendChild(flipBtn);
+    // via: scatto a tocco, battito di mani (microfono), X
+    prefs.tapShoot=false;clapWanted=false;
+  })();
+  // tocco sulla miniatura vuota: niente
+  thumbWrap.onclick=function(){if(shots.length)openGal();};
+
+  /* ---- zoom 0,5× / 1× / 3× come l'iPhone: uso le vere lenti (ultra-grandangolo / principale / tele) ---- */
+  var lenses={},lensSel="1",lensFirst=true;
+  async function scanLenses(){
+    lenses={};
+    try{if(facing==="environment"){var ds=(await navigator.mediaDevices.enumerateDevices()).filter(function(d){return d.kind==="videoinput";});
+      ds.forEach(function(d){var l=(d.label||"").toLowerCase();
+        if(/ultra/.test(l)&&!/dual|triple/.test(l))lenses[".5"]=d.deviceId;
+        else if(/tele/.test(l)&&!/dual|triple/.test(l))lenses["3"]=d.deviceId;
+        else if(/back|rear|posteriore|environment/.test(l)&&!/dual|triple|ultra|tele/.test(l))lenses["1"]=d.deviceId;});}}catch(e){}
+    renderZoom();}
+  function renderZoom(){var zr=$("zoomRow");zr.innerHTML="";if(!stream){return;}
+    var opts=[];if(lenses[".5"])opts.push(".5");opts.push("1");opts.push(lenses["3"]?"3":"2");
+    opts.forEach(function(k){var b=document.createElement("button");b.className="zb"+(k===lensSel?" on":"");b.textContent=k===lensSel?(k+"×"):k;b.setAttribute("aria-label","Zoom "+k+"x");
+      b.onclick=function(){setLens(k);};zr.appendChild(b);});}
+  async function setLens(k){if(k===lensSel)return;hap.light();var prev=lensSel;lensSel=k;
+    if(k==="2"){camZoom=2;updateMirrorZoom();renderZoom();return;} // zoom digitale se manca il teleobiettivo
+    camZoom=1;updateMirrorZoom();
+    var want=lenses[k]||null;
+    if((prev==="2"&&k==="1"&&!lenses["1"])){renderZoom();return;}
+    lensId=want;await startCam(true);renderZoom();}
+  // dopo ogni avvio: aggiorno le lenti; la prima volta mi assicuro di partire dall'1× vero (non dalla camera "multipla")
+  var _origStart=startCam;
+  startCam=async function(silent){await _origStart(silent);if(!stream)return;
+    if(facing!=="environment"){lenses={};if(lensSel!=="2")lensSel="1";renderZoom();return;}
+    await scanLenses();
+    if(lensFirst&&lenses["1"]){lensFirst=false;var cur=stream.getVideoTracks()[0],cid=cur&&cur.getSettings&&cur.getSettings().deviceId;
+      if(cid&&cid!==lenses["1"]&&lensSel==="1"){lensId=lenses["1"];await _origStart(true);}}
+    renderZoom();};
+  flipBtn.onclick=function(){facing=(facing==="user")?"environment":"user";camZoom=1;lensSel="1";lensId=null;lensFirst=true;startCam();};
+  $("camCTA").onclick=function(){startCam();};
+
+  /* ---- lo scatto accende la fotocamera se è spenta; scatto manuale = salva subito in Foto ---- */
+  shutter.disabled=false;
+  var _origStop=stopCam;stopCam=function(){_origStop();shutter.disabled=false;renderZoom();};
+  shutter.onclick=function(){if(!stream){startCam();return;}if(cdActive){cancelCountdown();return;}if(timerMode>0)runCountdown(timerMode,snap);else{snapManual=true;snap();snapManual=false;}};
+
+  /* ---- la fotocamera parte da sola all'apertura (niente pulsante "Attiva fotocamera") ---- */
+  setTimeout(function(){if(!stream)startCam(true);},350);
 })();
 </script>
 <script>
