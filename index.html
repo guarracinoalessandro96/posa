@@ -653,6 +653,7 @@
 
 <input type="file" id="fileInput" accept="image/*" style="display:none">
 <input type="file" id="edFile" accept="image/*" style="display:none">
+<input type="file" id="nativeCam" accept="image/*" capture="environment" style="display:none">
 <canvas id="canvas" style="display:none"></canvas>
 <div class="toast glass blur" id="toast" role="status" aria-live="polite"></div>
 
@@ -2006,6 +2007,36 @@ varying vec2 v_uv;uniform sampler2D u_tex;
     requestAnimationFrame(draw);
     // quando la fotocamera è spenta il canvas si nasconde (resta lo sfondo con l'icona)
     var css=document.createElement("style");css.textContent=".stage.cam-off #camCv{display:none}#video{opacity:0 !important}.freeze{display:none !important}";document.head.appendChild(css);
+  })();
+
+  /* ---- v14: SCATTO CON LA FOTOCAMERA VERA DELL'IPHONE (qualità piena, modalità Foto) ----
+     Apre l'app Fotocamera di iOS; la foto torna qui, entra in galleria e, se c'è una posa, calcolo la somiglianza. */
+  (function(){
+    var nc=$("nativeCam"),b=document.createElement("button");
+    b.className="tg glass";b.id="tgNative";b.title="Scatta con la fotocamera dell'iPhone (qualità piena)";b.setAttribute("aria-label","Scatta con la fotocamera dell'iPhone, qualità piena");
+    b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8a2 2 0 0 1 2-2h1.2l1-1.6A2 2 0 0 1 11 3.5h2a2 2 0 0 1 1.8 1L15.8 6H18a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.4"/></svg><span class="hdtag">HD</span>';
+    b.className="icon-btn glass";document.querySelector(".bottombar .side.left").appendChild(b);
+    var css=document.createElement("style");css.textContent=".bottombar .side.left{gap:12px}#tgNative{position:relative;color:var(--ink)}#tgNative svg{width:22px;height:22px}#tgNative .hdtag{position:absolute;right:-3px;bottom:-3px;font:800 9px/1 var(--mono);background:var(--gold);color:#12140a;border-radius:6px;padding:2px 3px}";document.head.appendChild(css);
+    b.onclick=function(){hap.light();nc.setAttribute("capture",facing==="user"?"user":"environment");nc.value="";nc.click();};
+    nc.onchange=async function(){var f=nc.files&&nc.files[0];nc.value="";if(!f)return;
+      var url=URL.createObjectURL(f),shot={id:Date.now(),blob:f,url:url,score:null,ref:refSmall()};
+      shots.unshift(shot);thumb.src=url;thumbWrap.classList.add("show");thumbBadge.textContent=shots.length;
+      openViewer(0);
+      try{var sc=await nativeScore(f);if(sc!=null){shot.score=sc;showToast("Somiglianza con la posa: "+sc+"%");var cnt=document.querySelector(".viewer .vcount");if(cnt)cnt.textContent="1 / "+shots.length+"  ·  "+sc+"%";}
+        else showToast("Foto in alta qualità · tocca “Salva in Foto” per tenerla");}catch(e){}
+      idbPut(shot);};
+    // somiglianza tra la foto scattata e la posa (stesso calcolo dell'allineamento dal vivo)
+    async function nativeScore(file){
+      if(!refImg||!window.__poseImage)return null;
+      var rw=refImg.naturalWidth||refImg.width,rh=refImg.naturalHeight||refImg.height;
+      var rr=await window.__poseImage(refImg),rl=rr&&rr.landmarks&&rr.landmarks[0];if(!rl)return null;
+      var refA=calcAngles(rl,rw,rh,0.5);
+      var bm=await createImageBitmap(file,{imageOrientation:"from-image"}),k=Math.min(1,900/Math.max(bm.width,bm.height));
+      var c=document.createElement("canvas");c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext("2d").drawImage(bm,0,0,c.width,c.height);if(bm.close)bm.close();
+      var pr=await window.__poseImage(c),pl=pr&&pr.landmarks&&pr.landmarks[0];if(!pl)return null;
+      var upper=!(inFrame(pl[23],.5)&&inFrame(pl[24],.5)),live=calcAngles(pl,c.width,c.height,0.5);
+      var a=scoreAngles(refA,live,0,upper),bb=scoreAngles(refA,swapLR(live),0,upper),best=a.score>=bb.score?a:bb;
+      return best.partial?null:best.score;}
   })();
 
   /* ---- la fotocamera parte da sola all'apertura (niente pulsante "Attiva fotocamera") ---- */
