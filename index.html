@@ -1073,9 +1073,9 @@
       camBtn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>';camBtn.classList.remove("primary");camBtn.dataset.on="1";camBtn.setAttribute("aria-label","Spegni fotocamera");
       reqWake();fxStop();applyAspect();
       var t=stream.getVideoTracks()[0];
-      if(t){t.onended=function(){if(document.hidden)return;if(camBtn.dataset.on&&camRetries++<3)startCam(true);};
+      if(t){t.onended=function(){if(document.hidden||window.__nativeOpen)return;if(camBtn.dataset.on&&camRetries++<3)startCam(true);};
         // iOS a volte "muta" il video (schermo nero) senza chiuderlo: lo riaccendo
-        t.onmute=function(){var tt=t;setTimeout(function(){if(tt===(stream&&stream.getVideoTracks()[0])&&tt.muted&&!document.hidden&&camBtn.dataset.on&&camRetries++<3)startCam(true);},1500);};}
+        t.onmute=function(){var tt=t;setTimeout(function(){if(tt===(stream&&stream.getVideoTracks()[0])&&tt.muted&&!document.hidden&&!window.__nativeOpen&&camBtn.dataset.on&&camRetries++<3)startCam(true);},1500);};}
       if(clapWanted&&typeof hookClap==="function")hookClap();
     }catch(err){
       if(my!==camSeq)return; video.classList.remove("hold"); document.querySelectorAll(".freeze").forEach(function(e){e.remove();}); stopCam();
@@ -2017,8 +2017,16 @@ varying vec2 v_uv;uniform sampler2D u_tex;
     b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8a2 2 0 0 1 2-2h1.2l1-1.6A2 2 0 0 1 11 3.5h2a2 2 0 0 1 1.8 1L15.8 6H18a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.4"/></svg><span class="hdtag">HD</span>';
     b.className="icon-btn glass";document.querySelector(".bottombar .side.left").appendChild(b);
     var css=document.createElement("style");css.textContent=".bottombar .side.left{gap:12px}#tgNative{position:relative;color:var(--ink)}#tgNative svg{width:22px;height:22px}#tgNative .hdtag{position:absolute;right:-3px;bottom:-3px;font:800 9px/1 var(--mono);background:var(--gold);color:#12140a;border-radius:6px;padding:2px 3px}";document.head.appendChild(css);
-    b.onclick=function(){hap.light();nc.setAttribute("capture",facing==="user"?"user":"environment");nc.value="";nc.click();};
-    nc.onchange=async function(){var f=nc.files&&nc.files[0];nc.value="";if(!f)return;
+    // v15: prima di aprire la fotocamera dell'iPhone spengo del tutto quella dell'app,
+    // altrimenti l'app se la "riprende" ogni pochi secondi (sfocatura e scatto che non parte)
+    var nOpen=false;
+    function resumeCam(){if(!nOpen)return;nOpen=false;window.__nativeOpen=false;setTimeout(function(){if(!stream)startCam(true);},250);}
+    b.onclick=function(){hap.light();nOpen=true;window.__nativeOpen=true;try{stopCam();}catch(e){}
+      nc.setAttribute("capture",facing==="user"?"user":"environment");nc.value="";nc.click();};
+    nc.addEventListener("cancel",resumeCam);
+    window.addEventListener("focus",function(){if(nOpen)setTimeout(function(){if(nOpen&&!(nc.files&&nc.files.length))resumeCam();},1200);});
+    document.addEventListener("pointerdown",function(){if(nOpen)resumeCam();},true);
+    nc.onchange=async function(){var f=nc.files&&nc.files[0];nc.value="";resumeCam();if(!f)return;
       var url=URL.createObjectURL(f),shot={id:Date.now(),blob:f,url:url,score:null,ref:refSmall()};
       shots.unshift(shot);thumb.src=url;thumbWrap.classList.add("show");thumbBadge.textContent=shots.length;
       openViewer(0);
