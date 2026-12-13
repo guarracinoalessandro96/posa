@@ -417,7 +417,7 @@
   .viewer .vbar .btn{flex:1 1 40%;min-height:48px;padding:10px}
   /* ===== v7: interfaccia minimale come la fotocamera dell'iPhone ===== */
   .topbar{display:none}
-  .stage{flex:none;width:min(calc(100vw - 12px),calc((100dvh - var(--sat) - var(--sab) - 200px)*0.8));aspect-ratio:4/5;margin:8px auto 0;border-radius:14px;border:0;box-shadow:none}
+  .stage{flex:none;width:min(calc(100vw - 12px),calc((100dvh - var(--sat) - var(--sab) - 200px)*0.75));aspect-ratio:3/4;margin:8px auto 0;border-radius:14px;border:0;box-shadow:none}
   .pickCTA,.bd-card,.hud,.ringwrap,.panel,#camBtn,#tapShoot,#clapBtn,#rCrop,#rHD,#rReset{display:none !important}
   #flipBtn{display:grid !important}
   /* fotocamera spenta: solo una piccola icona al centro, niente scritte */
@@ -867,7 +867,7 @@
   var cutInProgress=false,cutDone=false;
   var timerMode=0,timerVals=[0,3,5,10],cdActive=false,cdTimer=null,wakeLock=null;
   var shots=[]; // {blob,url}
-  var aspectIdx=2, aspects=[{n:"Pieno",v:0},{n:"9:16",v:9/16},{n:"4:5",v:4/5},{n:"1:1",v:1},{n:"3:4",v:3/4}];
+  var aspectIdx=4, aspects=[{n:"Pieno",v:0},{n:"9:16",v:9/16},{n:"4:5",v:4/5},{n:"1:1",v:1},{n:"3:4",v:3/4}];
 
   var PREF="posePrefs_v2",prefs={};
   try{prefs=JSON.parse(localStorage.getItem(PREF)||"{}")||{}}catch(e){prefs={}}
@@ -1046,6 +1046,13 @@
         else if(e1&&(e1.name==="NotAllowedError"||e1.name==="SecurityError"))throw e1;
         else s=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:clapWanted?AUDIO_C:false});}
       try{var vt=s.getVideoTracks()[0],cp=vt&&vt.getCapabilities&&vt.getCapabilities();if(cp&&cp.zoom&&typeof cp.zoom.min==="number")await vt.applyConstraints({advanced:[{zoom:Math.max(cp.zoom.min,1)}]});}catch(e2){}
+      // v9: se iOS mi ha dato un video "stretto" 16:9 (= sembra zoomato), chiedo sulla STESSA fotocamera
+      // i formati 4:3 a sensore pieno, dal più nitido al più leggero (applyConstraints non richiede di nuovo il permesso)
+      try{var vt2=s.getVideoTracks()[0];var rat=function(){var st=vt2.getSettings?vt2.getSettings():{};var a=st.width||0,b=st.height||0;return(a&&b)?Math.max(a,b)/Math.min(a,b):0;};
+        if(vt2&&vt2.applyConstraints&&Math.abs(rat()-4/3)>0.05){
+          var tries=[[1920,1440],[1440,1920],[1280,960],[960,1280],[640,480],[480,640]];
+          for(var ti=0;ti<tries.length;ti++){try{await vt2.applyConstraints({width:{exact:tries[ti][0]},height:{exact:tries[ti][1]}});if(Math.abs(rat()-4/3)<=0.05)break;}catch(e3){}}}
+        var st2=vt2.getSettings?vt2.getSettings():{};window.__camRes=(st2.width||"?")+"×"+(st2.height||"?")+(st2.frameRate?" "+Math.round(st2.frameRate)+"fps":"");}catch(e4){}
       if(my!==camSeq){s.getTracks().forEach(function(t){t.stop()});return;}
       stream=s;camRetries=0;clearTimeout(showToast._t);toast.classList.remove("show");
       try{video.setAttribute("playsinline","");video.setAttribute("webkit-playsinline","");video.playsInline=true;video.muted=true;video.controls=false;}catch(e){}
@@ -1168,7 +1175,7 @@
     rEye.setAttribute("aria-pressed","true");refTools.style.display="flex";updateModeLabel();stage.classList.add("has-ref");
     // auto-pick aspect from reference ratio
     refAR=c.width/c.height;
-    aspectIdx=2;prefs.aspect=2;savePrefs();applyAspect(); // sempre 4:5 per i post Instagram
+    aspectIdx=4;prefs.aspect=4;savePrefs();applyAspect(); // v9: 3:4 come la fotocamera iPhone (sensore intero, niente zoom); Instagram accetta il 3:4
     refView.src=refFullSrc;fitRefToFrame();
     refCrop=null;refCropOn=false;refOrig={img:refImg,src:refFullSrc,ar:refAR};updateCropBtn();
     // v7: niente ritaglio automatico: la foto resta com'è, a tutto riquadro, per rifare anche lo stesso zoom
@@ -1915,6 +1922,9 @@ varying vec2 v_uv;uniform sampler2D u_tex;
         else if(/tele/.test(l)&&!/dual|triple/.test(l))lenses["3"]=d.deviceId;
         else if(/back|rear|posteriore|environment/.test(l)&&!/dual|triple|ultra|tele/.test(l))lenses["1"]=d.deviceId;});}}catch(e){}
     renderZoom();}
+  // v9: tieni premuto sui pulsanti zoom -> mostra la risoluzione reale che iOS dà alla fotocamera (per capire se è "zoomata")
+  (function(){var zr=$("zoomRow"),t=null;zr.addEventListener("pointerdown",function(){t=setTimeout(function(){t=null;var tr=stream&&stream.getVideoTracks()[0];showToast("Fotocamera: "+(window.__camRes||"?")+" · "+(tr&&tr.label?tr.label:"")+" · video "+video.videoWidth+"×"+video.videoHeight);},700);});
+    ["pointerup","pointercancel","pointerleave"].forEach(function(ev){zr.addEventListener(ev,function(){if(t){clearTimeout(t);t=null;}});});})();
   function renderZoom(){var zr=$("zoomRow");zr.innerHTML="";if(!stream){return;}
     var opts=[];if(lenses[".5"])opts.push(".5");opts.push("1");opts.push(lenses["3"]?"3":"2");
     opts.forEach(function(k){var b=document.createElement("button");b.className="zb"+(k===lensSel?" on":"");b.textContent=k===lensSel?(k+"×"):k;b.setAttribute("aria-label","Zoom "+k+"x");
